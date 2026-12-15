@@ -1,7 +1,7 @@
 {
   "name": "dsh-parallax",
   "version": "0.3.1-alpha.1",
-  "description": "许愿式编程的第一步：DSH 需求澄清插件（视差）。你只需要说人话，剩下的交给 AI。",
+  "description": "许愿式编程（Wish-driven Coding）：让 AI 主动探索你的真实需求。DSH 需求澄清插件（视差）。",
   "license": "MIT",
   "keywords": [
     "dsh",

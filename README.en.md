@@ -1,16 +1,18 @@
-# Parallax · DSH-Parallax
+# ◈ DSH-Parallax
+
+## Wish-driven Coding: let AI read your mind.
 
 **Say it in plain words; let the AI figure out the rest.**
 
-DSH-Parallax is a requirement-clarification plugin for DeepSeek Harness (DSH). When a vague wish can be fulfilled several ways with very different results, the main model asks you one concrete, everyday example question — the options carry real draft samples — and turns your answer into a draft task constraint. It only proposes; it never acts for you.
+*Make a wish. Let AI figure out the details.*
+
+DSH-Parallax is a wish-driven coding helper plugin for DeepSeek Harness (DSH). When a vague wish can be fulfilled several ways with very different results, the main model asks you one concrete, everyday example question — the options carry real draft samples — and turns your answer into a draft task constraint. It only proposes; it never acts for you.
 
 Version: **v0.3.1-alpha.1** (Alpha).
 
-**The first step toward Wish-driven Programming.**
+## ✦ Wish-driven Coding: you make the wish, AI finds the way
 
-## ✦ Wish-driven Programming: you make the wish, AI finds the way
-
-Writing prompts is humans learning the machine's language. Wish-driven programming flips it:
+Writing prompts is humans learning the machine's language. Wish-driven coding flips it:
 
 - **You only make a wish** — in your own words, the way you already speak;
 - **AI finds the way to it**: understand the intent, find the disagreement, ask the one question worth asking, form the constraints, then do the work;
