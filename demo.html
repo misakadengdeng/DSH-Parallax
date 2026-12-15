@@ -1,0 +1,160 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>视差 · 试做一个主页</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f9;color:#192538;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1260px;margin:auto;padding:28px 4vw}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #dfe3ed;padding-bottom:20px}header b{letter-spacing:2px}header b:before{content:"◒";color:#5655d9;font-size:24px;margin-right:10px}small,footer{color:#626d82}h1{font-size:clamp(22px,3.3vw,36px);margin:28px 0 8px;letter-spacing:-.04em}p{margin:6px 0 20px}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+a.primary{display:inline-block;border-radius:12px;padding:10px 18px;text-decoration:none}button,input{font:inherit;color:inherit;background:white;border:1px solid #dce0eb;border-radius:12px;padding:10px 18px;max-width:100%}button{cursor:pointer;transition:box-shadow .2s,transform .2s}button:hover{transform:translateY(-2px);box-shadow:0 6px 20px #1720481c;border-color:#7777d4}button:focus-visible,input:focus-visible{outline:3px solid #9385ff}
+.card{padding:7px;min-width:0;text-align:left;border-radius:19px}.card .row{padding:15px 9px 9px}.card strong{font-size:14px;color:#5045bd}
+nav{justify-content:flex-start;margin:16px 0}.primary{background:#5146c6;color:white;border-color:#5146c6}footer{font-size:13px;margin-top:28px}input{width:18em}.editor{display:grid;grid-template-columns:1.55fr 1fr;gap:24px;align-items:start}aside{padding:20px;background:#fff;border-radius:16px}aside label{display:block;margin-bottom:14px}aside input{width:100%;margin-top:6px}aside button{font-size:14px;padding:8px 12px}aside p{font-size:14px;margin-bottom:8px}
+@media(max-width:850px){section,.editor{grid-template-columns:1fr}section{max-width:500px;margin:auto}main{padding:15px}header small{font-size:12px}}
+</style>
+<style id="design">
+.page{display:block;position:relative;isolation:isolate;overflow:hidden;text-align:left;background:#e6eddf;color:#183e30;border-radius:13px;padding:8%;font:16px/1.5 system-ui,sans-serif;min-height:360px;container-type:inline-size;overflow-wrap:anywhere}
+.page *{box-sizing:border-box}.page .top{display:flex;justify-content:space-between;font:bold 11px/1.4 monospace;letter-spacing:1px}
+.page .hero{display:block;font:bold clamp(30px,11cqw,68px)/1.2 Georgia,serif;margin:20% 0 6%;letter-spacing:-.035em}
+.page .line{display:block;font-size:clamp(13px,4cqw,21px);opacity:.84}.art{position:relative;height:130px;display:block;margin-top:12%;z-index:-1}
+.art i{position:absolute;display:block}.leaf .art i{height:110px;width:84px;border-radius:100% 0;background:#416e50;bottom:-10%;left:5%;transform:rotate(-18deg)}.leaf .art i+i{left:39%;bottom:8%;transform:rotate(24deg);background:#819e61}.leaf .art i:last-child{left:70%;bottom:-24%;background:#b4c299}
+.night{background:radial-gradient(ellipse at 84% 90%,#5832b6,transparent 54%),#10132b;color:#eff4ff}.night .hero{font-family:system-ui}.night .top{color:#96ddff}
+.night .art{background:radial-gradient(#ac99fb 1px,transparent 1px) 0 0/16px 16px}.night .art i{height:90px;width:78%;border:2px solid #a2a3ff;border-radius:50%;transform:rotate(-24deg);left:10%;top:14%}.night .art i+i{transform:rotate(18deg);border-color:#88e4fc}.night .art i:last-child{height:80px;width:80px;top:14%;left:37%;background:radial-gradient(circle at 26% 22%,#f9feff,#6f91ff 42%,#302373 76%);border:none;box-shadow:0 0 30px #8176ee}
+.sun{background:#ffe6cd;color:#7c3c28}.sun .art i{background:#ed8857;border-radius:50%;width:100px;height:100px;left:48%}.sun .art i+i{background:#cb6145;left:-26%;top:56%;width:125%;height:170px;transform:rotate(14deg)}.sun .art i:last-child{background:#935637;left:18%;top:70%;transform:rotate(-21deg)}
+.page.quiet .art{visibility:hidden;height:48px}.quiet.night{background:#141932}.page.large .hero{font-size:clamp(38px,14cqw,86px)}.page.large .line{font-size:clamp(18px,5cqw,26px)}
+</style>
+<main><header><b>视差　PARALLAX</b><small>离线体验 · 个人主页</small></header>
+<div id="app"></div><footer>这是一个预设情境，页面在本机生成。没有接入大模型，也不会上传或发布你的内容。</footer></main>
+<script>
+// The caller owns task state. No model, storage, tools or side effects.
+function requireValue(ok, message) {
+  if (!ok) throw new Error(message)
+}
+const valid = x => typeof x === 'string' && x.trim().length && x.length <= 500
+const allowed = (x, min, max) => Array.isArray(x) && x.length >= min && x.length <= max
+function review(input) {
+  const {goal, plans, cases, reply, evidence = {}} = input
+  requireValue(valid(goal) && allowed(plans,1,5) && plans.every(valid) &&
+    new Set(plans).size === plans.length, '目标或候选方案无效')
+  requireValue(allowed(cases,0,8) && evidence && typeof evidence === 'object' &&
+    !Array.isArray(evidence), '样例或证据无效')
+  const ids = new Set()
+  const ranked = []
+  for (const item of cases) {
+    const {id, question, risk, outcomes, options} = item
+    requireValue(valid(id) && /^[a-z][a-z0-9_]{0,30}$/.test(id) && !ids.has(id)
+      && valid(question) && [0,1,2].includes(risk), '样例编号、问题或影响等级错误')
+    ids.add(id)
+    requireValue(allowed(options,1,5) && options.every(o => valid(o.label) && valid(o.rule))
+      && options.every(o=>!['都不合适，我自己说','暂时拿不准'].includes(o.label.trim()))
+      && new Set(options.map(o=>o.label.trim())).size === options.length, '选项重复、使用保留选项或缺少规则')
+    requireValue(allowed(outcomes,plans.length,plans.length) &&
+      outcomes.every(i=>Number.isInteger(i) && i>=0 && i<options.length)
+      && new Set(outcomes).size === options.length, '每个方案要对应一个结果，每个选项都应有方案支持')
+    if (options.length === 1 || risk === 0) continue
+    const bits = options.reduce((sum,_,i)=>{
+      const p = outcomes.filter(n=>n===i).length / plans.length
+      return sum - p * Math.log2(p)
+    },0)
+    ranked.push({item,bits})
+  }
+  ranked.sort((a,b)=>b.item.risk-a.item.risk || b.bits-a.bits)
+  const base = {goal, authorized:false, scope:'仅当前任务，供用户核对，不授予执行权限'}
+  if (!ranked.length) {
+    requireValue(reply == null,'当前无待回答问题')
+    return {...base,status:'skip',reason:'给定样例中没有重要分歧，未验证意图是否完整'}
+  }
+  const {item,bits} = ranked[0]
+  const choices = [...item.options.map(o=>o.label),'都不合适，我自己说','暂时拿不准']
+  const card = {id:item.id, question:item.question, choices, bits:+bits.toFixed(3)}
+  if (reply == null) return {...base,status:'ask',card}
+  const {id,choice,text} = reply
+  requireValue(id === item.id && choices.includes(choice),'回答与当前问题不匹配')
+  const index = choices.indexOf(choice)
+  if (index === item.options.length+1) return {...base,status:'defer',card}
+  if (index === item.options.length) {
+    requireValue(valid(text),'请留下自己的想法')
+    return {...base,status:'reframe',feedback:text, next:'根据原话重新拟定候选，勿自动执行'}
+  }
+  const keep = item.outcomes.flatMap((v,i)=>v===index ? [i] : [])
+  const unresolved = cases.filter(c=>c.risk>0 && new Set(keep.map(i=>c.outcomes[i])).size>1)
+    .map(c=>c.question)
+  const fact = Object.hasOwn(evidence,id) ? evidence[id] : null
+  if (fact != null) requireValue(valid(fact.observed) && valid(fact.source),'需要实际结果和来源')
+  const check = fact == null ? 'unknown' : fact.observed === choice ? 'match'
+    : item.options.some(o=>o.label===fact.observed) ? 'mismatch' : 'unknown'
+  return {...base,status:'draft',example:item.question,selected:choice,
+    proposedRule:item.options[index].rule, remaining:keep.map(i=>plans[i]), unresolved,
+    check,evidence:fact, next:'核对规则与用户原意。只对照该样例，不推断其他偏好。'}
+}
+
+const task={"goal":"想做个个人主页，看起来好看一点。","plans":["写作","科技","生活"],"cases":[{"id":"look","question":"哪一张更像你想要的主页？","risk":1,"options":[{"label":"简约留白","rule":"先按「简约留白」试做首页。"},{"label":"深夜科技","rule":"先按「深夜科技」试做首页。"},{"label":"暖色日记","rule":"先按「暖色日记」试做首页。"}],"outcomes":[0,1,2]}]}
+const app=document.querySelector('#app'),card=review(task).card
+const themes=['leaf','night','sun'], headlines=['晴天手记','我的实验室','生活碎片'], lines=['读书、散步，记下沿途所见。','用代码，把好奇变成作品。','收藏平凡日子里的小事。']
+let prefs={title:'',line:'',quiet:false,large:false},current=0
+function el(parent,tag,txt='',cls=''){const e=document.createElement(tag);e.textContent=txt;e.className=cls;parent.append(e);return e}
+function btn(parent,txt,fn,cls){const e=el(parent,'button',txt,cls);e.onclick=fn;return e}
+function draw(parent,i,p){
+ const page=el(parent,'span','','page '+themes[i]+(p.quiet?' quiet':'')+(p.large?' large':''))
+ const top=el(page,'span','','top');el(top,'span',['NOTES / 01','LAB / 02','DAYS / 03'][i]);el(top,'span','●　个人主页')
+ el(page,'span',p.title||headlines[i],'hero');el(page,'span',p.line||lines[i],'line')
+ const art=el(page,'span','','art');for(let n=0;n<3;n++)el(art,'i')
+ return page
+}
+function choose(){
+ app.replaceChildren()
+ el(app,'h1','“'+task.goal+'”')
+ el(app,'p','我先做了三张样稿。'+card.question+' 点进去还能改。')
+ const grid=el(app,'section')
+ themes.forEach((_,i)=>{
+  const b=btn(grid,'',()=>edit(i),'card');draw(b,i,{})
+  const row=el(b,'span','','row');el(row,'b',card.choices[i]);el(row,'strong','试试这个 →')
+ })
+ const n=el(app,'nav');btn(n,'都不太像，我想自己说',()=>{
+  n.replaceChildren();el(n,'span','试试说“简单一点”“字大点”“暖一点”或“科技感”。离线版只认这些说法。')
+  const t=el(n,'input');t.placeholder='比如，字大点，简单一点';t.maxLength=100
+  btn(n,'看看效果',()=>change(t.value,n),'primary');t.focus()
+ })
+}
+function change(value,parent){
+ const simple=/简单|简洁|太花|素一点|少点装饰/.test(value),big=/大点|大一点|大些|放大/.test(value)
+ const style=/科技|夜色/.test(value)?1:/暖|日记/.test(value)?2:/留白|绿/.test(value)?0:null
+ if(/不要|不想|别用|不喜欢/.test(value)||(!simple&&!big&&style===null)){
+  let msg=parent.querySelector('output')||el(parent,'output')
+  msg.textContent='这句话离线版还听不懂。你可以直接选样稿，或者试试上面的说法。';return
+ }
+ if(simple)prefs.quiet=true
+ if(big)prefs.large=true
+ edit(style??current)
+}
+function edit(i){
+ current=i
+ const result=review({...task,reply:{id:card.id,choice:card.choices[i]}})
+ app.replaceChildren();el(app,'h1','先试试「'+result.selected+'」')
+ const nav=el(app,'nav');btn(nav,'← 换个样式',choose);btn(nav,'从头开始',()=>{current=0;prefs={title:'',line:'',quiet:false,large:false};choose()})
+ const grid=el(app,'div','','editor'),stage=el(grid,'div'),side=el(grid,'aside')
+ let page
+ const save=document.createElement("a");save.download="my-homepage.html";save.className="primary";save.textContent="保存我的主页 ↓";function redraw(){stage.replaceChildren();page=draw(stage,i,prefs);updateLink()}
+ redraw()
+ for(const [key,label,example] of [['title','主页叫什么？',headlines[i]],['line','加一句自我介绍',lines[i]]]){
+ const l=el(side,'label',label),t=el(l,'input');t.value=prefs[key];t.placeholder=example;t.maxLength=key==='title'?36:100;t.oninput=()=>{prefs[key]=t.value;redraw()}
+ }
+ const n=el(side,'nav')
+ for(const [key,on,off] of [['quiet','太花了，简单点','加回装饰'],['large','字大一点','恢复字号']]){
+ const b=btn(n,prefs[key]?off:on,()=>{prefs[key]=!prefs[key];b.textContent=prefs[key]?off:on;redraw()})
+ }
+ const note=el(side,'p','还可以说“简单一点”“字大点”“暖一点”或“科技感”。')
+ const t=el(side,'input');t.placeholder='试着说一句';t.maxLength=100
+ btn(el(side,'nav'),'按这句话改',()=>change(t.value,side))
+ function updateLink(){
+ const source='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>个人主页</title><style>'+document.querySelector('#design').textContent+'body{margin:0}.page{box-sizing:border-box;min-height:100vh;border-radius:0;padding:5% 12%}.page .hero{margin:9% 0 4%}.art{max-width:480px;margin-top:6%}</style>'+page.outerHTML+'</html>'
+ save.href='data:text/html;charset=utf-8,'+encodeURIComponent(source)
+} el(side,'nav').append(save)
+  btn(el(side,'nav'),'打开成品预览',()=>{
+ const url=URL.createObjectURL(new Blob([decodeURIComponent(save.href.split(',').slice(1).join(','))],{type:'text/html;charset=utf-8'}))
+ window.open(url,'_blank','noopener')
+ setTimeout(()=>URL.revokeObjectURL(url),120000)
+ })
+ el(side,'small','如果没有开始下载，可以打开成品预览，按 Ctrl + S 另存为网页。')
+ window.scrollTo(0,0)
+}
+choose()
+</script></html>
+
+
