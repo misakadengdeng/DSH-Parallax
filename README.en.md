@@ -6,6 +6,18 @@ DSH-Parallax is a requirement-clarification plugin for DeepSeek Harness (DSH). W
 
 Version: **v0.3.1-alpha.1** (Alpha).
 
+**The first step toward Wish-driven Programming.**
+
+## ✦ Wish-driven Programming: you make the wish, AI finds the way
+
+Writing prompts is humans learning the machine's language. Wish-driven programming flips it:
+
+- **You only make a wish** — in your own words, the way you already speak;
+- **AI finds the way to it**: understand the intent, find the disagreement, ask the one question worth asking, form the constraints, then do the work;
+- When it isn't sure, it doesn't guess — it gives you one concrete everyday example and lets you judge by instinct.
+
+Parallax is the first step: when a wish has several reasonable interpretations, it asks one concrete example to pin down what you want, then turns the answer into a draft task constraint.
+
 ## 💭 Why Parallax?
 
 - You have a great idea in mind, but don't know how to describe it to an AI.
