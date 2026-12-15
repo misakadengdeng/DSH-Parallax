@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/cover.png" alt="DSH-Parallax · Wish-driven Coding" width="420">
+</p>
+
 # ◈ DSH-Parallax
 
 ## Wish-driven Coding: let AI read your mind.

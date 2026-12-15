@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/cover.png" alt="DSH-Parallax · 许愿式编程" width="420">
+</p>
+
 # ◈ DSH-Parallax · 视差
 
 ## 许愿式编程，让 AI 主动读懂你的想法。
