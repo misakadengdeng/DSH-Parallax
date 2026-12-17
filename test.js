@@ -38,13 +38,13 @@ test('结果匹配、不符、无法核对',()=>{
  }
 })
 
-function toolWith(ask){
+function toolWith(ask,config={}){
  let tool
- apply({tools:{register:t=>{tool=t}},userQuestions:{ask}})
- return (data=task,exec={})=>tool.execute({payload:JSON.stringify(data)},exec)
+ apply({tools:{register:t=>{tool=t}},userQuestions:{ask}},config)
+ return (data=task,exec=conversation())=>tool.execute({payload:JSON.stringify(data)},exec)
 }
 test('只接收原生回答，传递当前 agent 和取消信号',async()=>{
- const agent={},signal=new AbortController().signal
+ const {agent}=conversation(),signal=new AbortController().signal
  const run=toolWith(async req=>{
   assert.equal(req.agent,agent)
   assert.equal(req.signal,signal)
@@ -53,6 +53,18 @@ test('只接收原生回答，传递当前 agent 和取消信号',async()=>{
  })
  assert.equal((await run(task,{agent,signal})).selected,card.choices[0])
  assert.equal((await run({...task,reply:reply(1)})).status,'invalid')
+})
+test('过长补充不截断、不回传，提示只说最想改的一点',async()=>{
+ const replyWith=text=>toolWith(async()=>({answers:[{id:card.id,selected:[],custom:text}]}))()
+ const limit='字'.repeat(500)
+ assert.equal((await replyWith(limit)).feedback,limit)
+ const long=limit+'末尾才是我想改的'
+ const result=await replyWith(long)
+ assert.equal(result.status,'defer')
+ assert.equal(result.authorized,false)
+ assert.equal(result.feedback,undefined)
+ assert.doesNotMatch(JSON.stringify(result),/末尾才是我想改的/)
+ assert.match(result.next,/一句话.*最想改/)
 })
 test('原生自由回答重拟和暂缓',async()=>{
  const run=a=>toolWith(async()=>({answers:[{id:card.id,...a}]}))()
@@ -104,6 +116,20 @@ function conversation(){
  return {events,agent:{session:{snapshotEvents:()=>events}}}
 }
 const chooseFirst=({questions:[q]})=>({answers:[{id:q.id,selected:[q.options[0].label]}]})
+test('不能确认是哪条消息时不弹卡；恢复后同一条只弹一次',async()=>{
+ let asked=0, ready=false
+ const run=toolWith(q=>{asked++;return chooseFirst(q)})
+ assert.equal((await run(task,{})).status,'defer')
+ const data={source:{kind:'user'}}
+ const agent={session:{snapshotEvents:()=>[ready?{type:'user/message',id:'msg-1',data}:{type:'user/message',data}]}}
+ assert.equal((await run(task,{agent})).status,'defer')
+ assert.equal((await run(task,{agent})).status,'defer')
+ assert.equal(asked,0)
+ ready=true
+ assert.equal((await run(task,{agent})).status,'draft')
+ assert.equal((await run(task,{agent})).status,'defer')
+ assert.equal(asked,1)
+})
 test('每条消息一次，工具事件不重置，用户新消息重置',async()=>{
  const run=toolWith(chooseFirst),a=conversation()
  assert.equal((await run(task,a)).status,'draft')
@@ -155,4 +181,153 @@ test('0.3.0 事件形状：注入的上下文 user/message 不重置判重',asyn
  assert.equal((await run(task,a)).status,'defer')
  events.push({type:'user/message',seq:13,data:{source:{kind:'user'}}})
  assert.equal((await run(task,a)).status,'draft')
+})
+
+function flowScenario(){
+ const a=conversation()
+ const seen=[]
+ let pick=0
+ const run=toolWith(({questions:[q]})=>{
+  seen.push(q.id)
+  return {answers:[{id:q.id,selected:[q.options[pick<0?q.options.length-1:pick].label]}]}
+ })
+ const next=()=>a.events.push({type:'user/message',seq:a.events.length+1,data:{source:{kind:'user'}}})
+ const start=()=>run({...task,flow:{action:'start'}},a)
+ const cont=(taskId,rest={})=>run({...task,flow:{action:'continue',taskId,...rest}},a)
+ const close=taskId=>run({flow:{action:'close',taskId}},a)
+ return {a,run,seen,start,cont,close,next,pick:i=>{pick=i}}
+}
+
+test('视差接力：已选过的内容不重问，只问下一处不同',async()=>{
+ const s=flowScenario()
+ const first=await s.start()
+ assert.deepEqual(first.continuity.choices,[{id:'family',label:'三张都放，大家自己挑'}])
+ assert.equal(Object.hasOwn(first.continuity.choices[0],'rule'),false)
+ const id=first.continuity.taskId
+ s.next()
+ const second=await s.cont(id)
+ assert.equal(second.selected,'放在一起，按地点看')
+ assert.deepEqual(s.seen,['family','group'])
+ s.next()
+ const steady=await s.cont(id)
+ assert.equal(steady.status,'skip')
+ assert.equal(steady.continuity.choices.length,2)
+ assert.deepEqual(s.seen,['family','group'])
+})
+
+test('改口只开一张指定的卡；暂缓不覆盖之前选的内容',async()=>{
+ const s=flowScenario()
+ const {continuity:{taskId}}=await s.start()
+ s.next()
+ await s.cont(taskId)
+ s.next()
+ s.pick(-1)
+ const paused=await s.cont(taskId,{revise:'group'})
+ assert.equal(paused.status,'defer')
+ assert.match(paused.next,/随时能改的草稿/)
+ s.next()
+ s.pick(1)
+ const revised=await s.cont(taskId,{revise:'group'})
+ assert.deepEqual(revised.continuity.choices,[
+  {id:'family',label:'三张都放，大家自己挑'},
+  {id:'group',label:'分开，按天看'}
+ ])
+ assert.equal(revised.authorized,false)
+})
+
+test('收尾、换话题和换会话，都不会带入老便签',async()=>{
+ const s=flowScenario()
+ const first=await s.start()
+ const {taskId}=first.continuity
+ const flow={action:'continue',taskId}
+ s.next()
+ for(const result of [
+  await s.run({...task,goal:'另一件事',flow},s.a),
+  await s.run({...task,flow},conversation())
+ ]){
+  assert.equal(result.status,'defer')
+  assert.equal(result.continuity,undefined)
+  assert.doesNotMatch(JSON.stringify(result),/三张都放/)
+ }
+ assert.equal((await s.close(taskId)).status,'closed')
+ s.next()
+ assert.equal((await s.cont(taskId)).continuity,undefined)
+ const unrelated=await s.run({...task,cases:[]},s.a)
+ assert.equal(unrelated.status,'skip')
+ assert.equal(unrelated.continuity,undefined)
+ assert.deepEqual(s.seen,['family'])
+})
+
+test('没有真实选择不创建便签，关闭接力后普通提问仍可用',async()=>{
+ const s=flowScenario()
+ s.pick(-1)
+ assert.equal((await s.start()).continuity,undefined)
+ const run=toolWith(chooseFirst,{continuity:false})
+ const disabled=await run({...task,flow:{action:'start'}})
+ assert.equal(disabled.status,'defer')
+ assert.equal(disabled.continuity,undefined)
+ const regular=await run()
+ assert.equal(regular.status,'draft')
+ assert.equal(regular.continuity,undefined)
+})
+
+test('任务数量有上限，不偷偷挤掉现有便签',async()=>{
+ const s=flowScenario()
+ const attempts=[]
+ for(let i=0;i<5;i++){
+  attempts.push(await s.start())
+  s.next()
+ }
+ assert.ok(attempts.slice(0,4).every(t=>t.continuity.saved))
+ assert.doesNotMatch(attempts[0].next,/下次可能要你再说一遍/)
+ const full=attempts[4]
+ assert.deepEqual(full.continuity,{saved:false})
+ assertUnsaved(full,'三张都放，大家自己挑')
+ const id=attempts[0].continuity.taskId
+ assert.equal((await s.cont(id)).continuity.taskId,id)
+})
+
+function assertUnsaved(result,label){
+ assert.equal(result.status,'draft')
+ assert.equal(result.authorized,false)
+ assert.equal(result.selected,label)
+ assert.equal(result.continuity.saved,false)
+ assert.match(result.next,/没有记住这次的选择/)
+ assert.match(result.next,/这次先按你选的做，不过下次可能要你再说一遍/)
+ assert.doesNotMatch(result.next,/其他已选内容照旧/)
+}
+
+test('同一件事的第九个选择可以做本次小样，但不说它已记住',async()=>{
+ const s=flowScenario()
+ const {continuity:{taskId}}=await s.start()
+ let full
+ for(let i=2;i<=9;i++){
+  s.next()
+  full=await s.run({...task,cases:[{...task.cases[0],id:'part'+i}],
+   flow:{action:'continue',taskId}},s.a)
+  if(i<=8)assert.equal(full.continuity.saved,true)
+ }
+ assertUnsaved(full,'放在一起，按地点看')
+ assert.equal(full.continuity.choices.length,8)
+ assert.ok(!full.continuity.choices.some(c=>c.id==='part9'))
+ assert.equal(full.continuity.choices[0].id,'family')
+})
+
+test('80 字可以记住，81 字不假装已记住，也不把旧值套到当前草稿',async()=>{
+ const s=flowScenario()
+ const withLabel=(label,flow)=>s.run({...task,flow,cases:[{...task.cases[0],
+  options:[{...task.cases[0].options[0],label},task.cases[0].options[1]]}]},s.a)
+ const fit='甲'.repeat(80),oversize='乙'.repeat(81)
+ const first=await withLabel(fit,{action:'start'})
+ const id=first.continuity.taskId
+ assert.equal(first.continuity.saved,true)
+ s.next()
+ const revision=await withLabel(oversize,{action:'continue',taskId:id,revise:'group'})
+ assertUnsaved(revision,oversize)
+ assert.match(revision.next,/不要用旧选择盖掉这次的选择/)
+ assert.deepEqual(revision.continuity.choices,[{id:'group',label:fit}])
+ s.next()
+ const noTask=await withLabel(oversize,{action:'start'})
+ assertUnsaved(noTask,oversize)
+ assert.deepEqual(noTask.continuity,{saved:false})
 })

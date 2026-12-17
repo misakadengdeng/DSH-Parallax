@@ -1,6 +1,6 @@
 {
   "name": "dsh-parallax",
-  "version": "0.3.1-alpha.1",
+  "version": "0.4.0-alpha.2",
   "description": "许愿式编程（Wish-driven Coding）：让 AI 主动探索你的真实需求。DSH 需求澄清插件（视差）。",
   "license": "MIT",
   "keywords": [

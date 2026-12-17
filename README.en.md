@@ -12,7 +12,21 @@
 
 DSH-Parallax is a wish-driven coding helper plugin for DeepSeek Harness (DSH). When a vague wish can be fulfilled several ways with very different results, the main model asks you one concrete, everyday example question — the options carry real draft samples — and turns your answer into a draft task constraint. It only proposes; it never acts for you.
 
-Version: **v0.3.1-alpha.1** (Alpha).
+Version: **v0.4.0-alpha.2** (experimental).
+
+## ✨ What's new in 0.4.0-alpha.2 — Task Continuity
+
+> From understanding intent, to respecting choices, to collaborating across turns.
+
+**0.4 (experimental): choices you already made don't need to be made again.** In an ongoing task, Parallax can keep the option labels you picked. Ask to change one thing and only that one is re-confirmed; everything else stays. When the task ends, the temporary choices are cleared and not carried into a new topic.
+
+- **Multi-step task continuity** — confirmed choices stay with the task; the next step does not re-ask what is already settled.
+- **Local revision** — change one decision without restating the whole request; other confirmed choices are kept.
+- **Temporary task memory** — key choices only (short labels); no full chat log, nothing written to disk, never shared across sessions; cleared when the task is closed. Up to 4 tasks per session, 8 choices per task, 80 characters per label.
+- **When saving fails, it says so** — the current draft still follows what you just picked, but Parallax does not claim it will remember it next time.
+- **Steadier edges** — free-form answers over 500 characters are not passed back as a whole; no card is shown when the current user message cannot be identified.
+
+Still Alpha: task memory is temporary in-process state and is not guaranteed to survive a restart.
 
 ## ✦ Wish-driven Coding: you make the wish, AI finds the way
 
@@ -46,7 +60,8 @@ We keep learning how to speak so AI can understand us. What if AI were learning 
 2. The plugin picks the one question worth asking: highest `risk` first, then highest information entropy (splits plans most evenly). Risk-0 or unanimous scenes are skipped. **At most one question per user message.**
 3. It asks through DSH's native `userQuestions` card. Options may carry a `preview` (≤140 chars of an actual draft or hypothetical effect); two reserved options — "none fit, I'll say it myself" and "not sure yet" — are appended automatically.
 4. Your pick becomes a `draft` (selected example, proposed rule, remaining plans, unresolved questions). Free-form input returns `reframe`; "not sure yet" returns `defer`.
-5. Everything is `authorized: false`. Options, samples and drafts are preferences, not permission. The plugin performs no external actions, calls no extra model, needs no API key, and stores no answers.
+5. Everything is `authorized: false`. Options, samples and drafts are preferences, not permission. The plugin performs no external actions, calls no extra model, and needs no API key.
+6. For an ongoing task, Parallax can keep the short option labels you picked in this session. Only the choice you ask to change is revisited. If your choice cannot be remembered, it can still guide the current draft; you might need to say it again next time. After you say the task is done, those temporary choices are removed. They are not written to disk and never carried into another session.
 
 ## Install (DSH 0.3.x)
 
@@ -63,21 +78,22 @@ Speak plainly:
 
 1. "Write a ten-character notice for Sunday dinner." — clear request: answer directly, no card.
 2. "Want to invite the family for Sunday dinner, time not set yet — how to phrase it?" — at most one concrete example question, then a draft you can edit.
-3. "None of them; make it sound like how I talk." — accepts new feedback, does not repeat old options.
+3. “None of them; make it sound like how I talk.” — accepts new feedback, does not repeat old options. If your answer is too long, Parallax asks you to say what matters most in one sentence instead of acting on half of what you said.
 
 Config: `{ guide: false }` turns off the injected system-prompt guidance (the tool stays available).
+Set `{ continuity: false }` to turn off in-session task choices.
 
 ## Boundary
 
-- At most one question per user message per session; concurrent calls in one session are serialized; a new user message invalidates an old answer.
-- The tool takes one string parameter `payload` (JSON with only `goal`, `plans`, `cases`). The model cannot supply answers: `reply` / `evidence` are internal to `core.js`.
+- At most one question per user message per session; concurrent calls in one session are blocked; a new user message invalidates an old answer. If the tool cannot identify the current user message, it shows no card. Free answers longer than 500 characters are not returned to the model through the tool.
+- The tool takes one string parameter `payload` (JSON with `goal`, `plans`, `cases` and optional `flow`). The model cannot supply answers: `reply` / `evidence` are internal to `core.js`. See the Chinese README for the precise flow parameters.
 - Reserved option labels cannot be used in `cases[].options`.
-- Statuses: `ask` / `draft` / `reframe` / `defer` / `skip` / `invalid`.
+- Statuses: `ask` / `draft` / `reframe` / `defer` / `skip` / `invalid` / `closed`.
 - Limits: goal/label/rule ≤ 500 chars, plans 1–5, cases ≤ 8, options 1–5 per case, `outcomes.length === plans.length`, preview ≤ 140 chars.
 
 ## Development & tests
 
-- `node --test test.js` — 17 tests (algorithm, tool, simulated page), no DSH needed.
+- `node --test test.js` — 26 tests (algorithm, tool, simulated page), no DSH needed.
 - `node build-demo.js` — rebuild `demo.html` from `preview.html.in` + `site.json` + `core.js`.
 - `node sdk-test.mjs` / `node runtime-test.mjs` — need `DSH_SDK` pointing at DSH's `node_modules/@deepseek-ai` directory. On the packaged Desktop app (app.asar), run them with Electron's Node mode (`ELECTRON_RUN_AS_NODE=1 "<DSH install dir>/DeepSeek Harness.exe" runtime-test.mjs`).
 - Optional `python test-ui.py` — needs Python Playwright + Chrome.
