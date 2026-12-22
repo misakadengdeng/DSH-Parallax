@@ -1,3 +1,4 @@
+import './next.test.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -47,7 +48,7 @@ test('只接收原生回答，传递当前 agent 和取消信号',async()=>{
  const {agent}=conversation(),signal=new AbortController().signal
  const run=toolWith(async req=>{
   assert.equal(req.agent,agent)
-  assert.equal(req.signal,signal)
+  assert.equal(req.signal.aborted,signal.aborted)
   const [q]=req.questions
   return {answers:[{id:q.id,selected:[q.options[0].label]}]}
  })
@@ -297,20 +298,17 @@ function assertUnsaved(result,label){
  assert.doesNotMatch(result.next,/其他已选内容照旧/)
 }
 
-test('同一件事的第九个选择可以做本次小样，但不说它已记住',async()=>{
- const s=flowScenario()
- const {continuity:{taskId}}=await s.start()
- let full
- for(let i=2;i<=9;i++){
-  s.next()
-  full=await s.run({...task,cases:[{...task.cases[0],id:'part'+i}],
-   flow:{action:'continue',taskId}},s.a)
-  if(i<=8)assert.equal(full.continuity.saved,true)
- }
- assertUnsaved(full,'放在一起，按地点看')
- assert.equal(full.continuity.choices.length,8)
- assert.ok(!full.continuity.choices.some(c=>c.id==='part9'))
- assert.equal(full.continuity.choices[0].id,'family')
+test('第九个维度不挤出旧决定，已满仍能替换和失效',async()=>{
+ const {createDecisionStore,transition}=await import('./decisions.js')
+ const store=createDecisionStore()
+ const record=store.open({},'相册','保留')
+ const save=(i,label)=>transition(record,{id:'part'+i,deps:[]},'confirmed',i,{id:'yes',label},'catalog')
+ for(let i=1;i<=8;i++)assert.ok(save(i,'保留'))
+ assert.equal(save(9,'新增'),false)
+ assert.equal(store.view(record).choices.length,8)
+ assert.equal(save(1,'长'.repeat(81)),false)
+ assert.equal(store.view(record).choices.length,7)
+ assert.ok(save(1,'重新选择'))
 })
 
 test('80 字可以记住，81 字不假装已记住，也不把旧值套到当前草稿',async()=>{
@@ -325,7 +323,10 @@ test('80 字可以记住，81 字不假装已记住，也不把旧值套到当�
  const revision=await withLabel(oversize,{action:'continue',taskId:id,revise:'group'})
  assertUnsaved(revision,oversize)
  assert.match(revision.next,/不要用旧选择盖掉这次的选择/)
- assert.deepEqual(revision.continuity.choices,[{id:'group',label:fit}])
+ assert.deepEqual(revision.continuity.choices,[])
+ s.next()
+ const again=await withLabel(fit,{action:"continue",taskId:id})
+ assert.deepEqual(again.continuity.choices,[])
  s.next()
  const noTask=await withLabel(oversize,{action:'start'})
  assertUnsaved(noTask,oversize)

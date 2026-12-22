@@ -1,239 +1,58 @@
-<p align="center">
-  <img src="docs/cover.png" alt="DSH-Parallax · 许愿式编程" width="420">
-</p>
+# DSH-Parallax · 视差 0.5.0-beta.1
 
-# ◈ DSH-Parallax · 视差
+[English](README.en.md) · [变更记录](CHANGELOG.md) · [测试说明](TESTING.md)
 
-## 许愿式编程，让 AI 主动读懂你的想法。
+把已经说出口的愿望变成可以核对的需求。主 Agent 提供有差异的场景和小样，视差选出值得问的一题，记录你看见并选中的内容。执行仍由主 Agent 负责。材料发现属于独立插件 Latent。
 
-**你只需要说人话，剩下的交给 AI。**
+## 安装与升级
 
-*Make a wish. Let AI figure out the details.*
+1. 从 [GitHub 预发布](https://github.com/misakadengdeng/DSH-Parallax/releases/tag/v0.5.0-beta.1) 下载 **dsh-parallax-0.5.0-beta.1.zip**，用同页 SHA256SUMS 比对下载结果。解压，找到直接包含 package.json 和 cordis.patch.yml 的 dsh-parallax 目录。
+2. 在 DSH Desktop 的 Plugins → Add plugin 选择该目录，启用并重启。检查工具列表中是否出现 parallax_review。需要 tools、userQuestions、systemPrompt 服务。不要同时加载两个版本。
+3. 升级前保留旧目录和配置，停用旧版，再添加新版。内存中的决定不跨重启，请先记录需要保留的选择。回滚时停用新版，重新选择旧目录或 [v0.4.0-alpha.2](https://github.com/misakadengdeng/DSH-Parallax/tree/v0.4.0-alpha.2) 源码目录，重启并检查工具。
+4. 手动配置可将目录放在 ~/.dsh/local-plugins/dsh-parallax，在 ~/.dsh/profiles/desktop/package.json 的 dependencies 添加指向该绝对目录的 link: 依赖，在 dsh.profile.bundles 追加 dsh-parallax，在该 profile 的 node_modules 中创建同名目录链接。修改前备份配置。
 
----
+零新增运行依赖和 API Key。Node 20、22、24 测试的是插件本身。真实 SDK 与工具运行时使用 Node 24、DSH 0.3.0-rc.1 和 rc.4，回答由测试提供。没有做本版 Desktop 安装、模型自主调用或实际外发测试。
 
-### 你有没有想过，编程可以从许一个愿望开始？
+## 怎么用
 
-> 我想做一个属于自己的贾维斯。
+说“帮我整理旅行照片发给家人”。如果 AI 需要澄清，先选“这组三张全放”，再在下一轮选择“按地点”。已经排除的精选方案不应再次出现。直接打开 demo.html 可离线试用主页小样，不会写入 DSH。
 
-> 我想让我的 AI 拥有情绪。
+- 想改一处时说出是哪一项。修改卡可重新选、撤销或暂缓。仅取消、超时或暂缓保留旧值。明确撤销后想恢复，须重新确认。插件运行时也会识别当前用户单段原文完全等于“撤销「选项完整标签」”或“不要「选项完整标签」”且唯一匹配的情况。其他自然语言由主 Agent 协助核对，不持续监听聊天。
+- 两种都不喜欢时可以自填“第一种配色，第二种布局”。主 Agent 展示组合效果，下一条消息再确认。未确认时新解释不会生效。修改卡上的自由补充会暂停该项，不会沿用旧值。
+- 选择只代表可见内容。隐藏规则、推测、未展示的小样细节都不算同意。插件不批准执行，不扫描历史材料，不自动发布。
 
-> 我想做一个比现在更好用的知识库。
+## 配置
 
-> 我想开发一个很有意思的插件，但我不知道具体做什么。
+在 Cordis 插件配置中设置 guide: false 关闭引导，continuity: false 禁止带 flow 的调用，普通单轮问答仍可使用。timeoutMs 默认 120000，正整数毫秒。每个会话每条消息最多问一次。会话对象变化、重启、卸载或关闭任务会丢失临时决定，不会清除聊天记录。
 
-你有想法，却不知道如何将它转化为详细的技术需求。
+## 主 Agent 协议
 
-你不懂架构、不懂技术选型，甚至不知道自己究竟需要哪些功能。
-
-**那就先许个愿吧。**
-
-Parallax 是一款为 DeepSeek Harness（DSH）设计的许愿式编程辅助插件。
-
-它帮助 AI 主动探索你的需求，将模糊的愿望逐渐转化为更加明确、可执行的开发目标。
-
-你可以天马行空，也可以异想天开。
-
-让 AI 帮你寻找实现它的可能性。
-
----
-
-## ✨ 从一句愿望开始
-
-假设你告诉 AI：
-
-> 我想做一个拥有情绪的 AI。
-
-Parallax 可以引导 AI 主动探索你的想法。
-
-**🤖 你希望 AI 的情绪体现在哪些地方？**
-
-- A. 能够观察并展示 AI 的情绪变化。
-- B. 让情绪影响 AI 的回复方式。
-- C. 让 AI 根据任务执行经历形成状态变化。
-- D. 我也不知道，你给我举几个例子。
-
-当你选择 C，AI 就可以进一步围绕任务成功、失败、重试、执行压力等因素，探索具体的实现方案。
-
-整个过程中，你甚至不需要知道什么叫遥测、状态机或者多维情绪建模。
-
-你只需要知道自己喜欢什么。
-
-*这是一个示意场景，实际交互由主模型生成。*
-
----
-
-## 🧠 为什么选择 Parallax？
-
-| 常见 AI 编程体验 | Parallax 追求的体验 |
-|---|---|
-| 用户学习如何编写提示词 | AI 主动探索用户意图 |
-| 用户提前整理详细需求 | 从一句愿望开始 |
-| AI 自行猜测模糊需求 | 主动发现关键理解分歧 |
-| 用户回答大量技术问题 | 用户判断具体的使用场景 |
-| 做完之后才发现理解错误 | 尽量在执行前发现方向偏差 |
-
-## ✨ 0.4.0-alpha.2 · Task Continuity · 任务连续性
-
-> 从理解意图，到尊重选择，再到持续协作。
-
-**0.4 实验版：选过的不用再选。** 同一件正在做的事里，视差可以记住你在例子里点过的选项。你只想换一处，它就只重新确认那一处；其他选择照旧。不确定就先看看一小段草稿。结束这件事后，新话题不会沿用它的选择。
-
-- **多步骤任务连续性** — 同一任务中保留已确认的选择；进入下一阶段时不再重问已经确定的内容。
-- **局部修改** — 只改一处时只重新确认那一处，其他已确认的选择继续保留。
-- **临时任务记忆** — 只记当前任务的关键选择（短标签）；不存聊天记录、不写磁盘、不跨会话；明确结束后清掉。每个会话最多同时记 4 件事，每件最多 8 条选择，每条 ≤ 80 字。
-- **保存失败会直说** — 没记住就按你刚选的做出眼前这一版，并明确告诉你「下次可能要你再说一遍」，不假装记住了。
-- **更稳的边界** — 超过 500 字的补充不再整段回传；认不出当前消息时不弹卡。
-
-当前仍属 Alpha 阶段：任务记忆是当前运行进程中的临时状态，不保证跨进程重启保留。
-
-## ⚙️ 当前版本特性
-
-- **主动需求澄清** — 引导 Agent 识别模糊需求。
-- **多种意图探索** — 支持构造多个合理的实现方向。
-- **信息熵决策** — 通过数学算法筛选具有区分价值的问题。
-- **风险优先** — 优先处理可能造成较大影响的理解分歧。
-- **情境式交互** — 通过具体实例和样稿降低理解成本。
-- **原生交互** — 接入 DSH 原生提问卡片。
-- **低侵入设计** — 支持限制重复提问、自由回答与暂缓决策。
-- **轻量运行** — 零额外 npm 运行依赖，无需独立 API Key。
-
-## 🚀 Roadmap
-
-我们正在逐步探索完整的许愿式编程体验。
-
-- [x] 模糊需求识别与主动澄清
-- [x] 基于信息熵的关键问题筛选
-- [x] 多种候选方案与情境式交互
-- [x] 用户反馈与需求约束生成
-- [ ] 愿望背后的深层需求探索
-- [ ] 自动分析技术可行性
-- [ ] 将愿望拆解为阶段性开发任务
-- [ ] 自动生成可体验的功能原型
-- [ ] 根据用户反馈持续修正开发方向
-- [ ] 对照最初愿望进行成果验收
-
-当前版本仍处于 Alpha 阶段，主要实现许愿式编程中的需求探索与澄清环节，后续开发工作由 DSH 主 Agent 完成。
-
----
-
-## ❤️ 为什么开发这个项目？
-
-我曾经花了很多时间，学习如何让 AI 听懂我说的话。
-
-后来，在一次与父母的电话中，我开始思考一个问题。
-
-为什么每一个想使用 AI 的人，都必须学习如何与 AI 沟通？
-
-如果一个人不懂编程、不懂提示词，甚至无法准确描述自己的需求，他是否也应该拥有实现自己想法的机会？
-
-于是，Parallax 诞生了。
-
-许愿式编程，是我们探索这个问题的第一步。
-
-> **今天，我努力学习如何说出 AI 能听懂的话。**
->
-> **未来，我希望自己能够创造一种技术，让每一个人都可以用自己原本的方式说话。**
->
-> **让理解人类，成为 AI 的责任。**
-
-> **如果用户需要先理解插件的工作原理才能使用插件，那么我们就违背了开发它的初衷。**
-
----
-
-## 📦 安装（DSH 0.3.x）
-
-**要求**：DSH `0.3.0-rc.1` 及以上（在 0.3.0-rc.1 上实测）；宿主的 `tools`、`systemPrompt`、`userQuestions` 三个服务可用（DSH 默认都带）。没有额外 npm 依赖。
-
-**方式 A — 插件页**：在 DSH 的 **Plugins > Add plugin** 里选本目录（`dsh-parallax`）。
-
-**方式 B — 手动**：
-
-1. 把本目录复制到 `~/.dsh/local-plugins/dsh-parallax`（Windows：`C:\Users\<你>\.dsh\local-plugins\dsh-parallax`）。
-2. 编辑 `~/.dsh/profiles/desktop/package.json`：
-   - `dependencies` 加一行 `"dsh-parallax": "link:<上面的目录>"`
-   - `dsh.profile.bundles` 数组末尾加 `"dsh-parallax"`
-3. 在 `profiles/desktop/node_modules/` 下建一个名为 `dsh-parallax` 的软链接（junction）指向插件目录。
-4. 重启 DSH。
-
-装好后，工具表里会多出 `parallax_review`，系统提示里会多一段澄清引导（`parallax:guide`）。
-
-**用的时候不用学提示词。** 像平常一样说你想做什么。弹出选择框时，选一个更像你想要的例子；都不像，可以自己说，也可以先不选。如果补充太长，视差不会只拿前半段来改。你可以在聊天里换成一句话，说最想改的那一点。
-
-**配置**：`{ guide: false }` 可关闭注入系统提示的那段引导（工具仍然可用）。
-
-**不想保留同一任务里的选择？** 设 `{ continuity: false }` 就会关闭接力功能。选择只临时留在当前运行的会话里，不写文件、不跨会话、没有后台轮询。原先已经出现在聊天历史里的内容不会被删除。
-
-**卸载**：从 `dsh.profile.bundles` 里删掉 `"dsh-parallax"` 并重启即可（再删掉依赖行、node_modules 链接和插件目录就干净了）。没有后台服务、数据库或偏好文件要清理。
-
-## 🧩 边界与约定
-
-- **每条用户消息最多问一次**（同一会话内），同一会话并发只弹一次；用户发来新消息后旧回答不再套用。认不出是哪条用户消息时（例如脱离会话单独调用工具），不弹卡，也不猜答案。
-- 工具对外**只接收一个字符串参数 `payload`**（JSON，通常含 `goal`、`plans`、`cases`，多步任务可加 `flow`）。模型无法在工具参数里自行填回答或证据（`reply` / `evidence` 只在内部 `core.js` 用，工具里传会被拒）。
-- 「都不合适，我自己说」「暂时拿不准」是保留选项，插件自动追加，`options` 里不允许使用这两个标签。
-- 限额：`goal`/`label`/`rule` ≤ 500 字；`plans` 1–5 个且互不重复；`cases` ≤ 8 个；每个 case 的 `options` 1–5 个；`outcomes` 长度 = `plans.length`，每个选项都要有方案支持；`preview` ≤ 140 字；`risk` ∈ {0,1,2}。
-- 返回的 `status`：`ask`（核心选中了问题）/ `draft`（选完，给草案）/ `reframe`（自由回答，交主模型重拟）/ `defer`（暂缓、取消、超时或无有效回答）/ `skip`（没有值得问的分歧）/ `invalid`（参数不合法）/ `closed`（已清空该任务的临时选择）。
-- 自由输入在 500 字以内时返回 `reframe`（带 `feedback` 原话）；超限时返回 `defer`，不截断、不通过工具结果回传那段补充。暂缓也返回 `defer`。所有结果 `authorized: false`——选项、样例、草案都只是偏好，不是执行许可。
-
-### payload 长什么样
-
-`family.json` 是一个完整例子：
+工具唯一参数 payload 为 JSON 字符串。可直接将 example.json、family.json 或 site.json 的内容作为单轮输入。旧版 plans 用不重复字符串。推荐如下 v2 输入。
 
 ```json
 {
-  "goal": "帮我在家庭群里说一声周日聚餐，时间还没定。",
-  "plans": ["先约人", "先收集时间"],
+  "schemaVersion": 2,
+  "goal": "整理旅行照片",
+  "plans": [{"id":"all","label":"全留"},{"id":"pick","label":"精选"}],
   "cases": [{
-    "id": "dinner",
-    "risk": 1,
-    "question": "假设要发到家庭群，你更想收到大家怎样的回复？",
-    "options": [
-      {"label": "先看看谁能来", "preview": "周日咱们一起吃顿饭吧！能来的回个消息，几点吃咱们再商量。", "rule": "草稿只统计是否参加，保留时间待定。"},
-      {"label": "顺便把时间也定下来", "preview": "周日一起吃饭呀，大家中午还是晚上方便？有空的报个时间吧。", "rule": "草稿收集中午或晚上的偏好，不自行确定时间。"}
+    "id":"family","risk":2,"question":"三张相似全家福，放几张？",
+    "options":[
+      {"id":"three","label":"三张全放","rule":"只处理这组三张"},
+      {"id":"one","label":"选一张","rule":"等待用户挑选"}
     ],
-    "outcomes": [0, 1]
-  }]
+    "outcomes":[0,1]
+  }],
+  "flow":{"action":"start"}
 }
 ```
 
-`outcomes[i]` 表示第 `i` 个方案应落到哪个选项（从 0 开始的选项序号）。
+- 每轮提交完整原始矩阵。outcomes 按 plans 顺序填零起始选项下标，所有选项须有支持。1–5 个方案，最多 8 个场景，场景 1–5 个选项。风险 2 先于 1，0 不问，同风险按可行方案的信息熵排序。重排请同步更新下标。
+- 继续时仅替换 flow 为 {"action":"continue","taskId":"上次编号","baseRev":1}，版本取上次 continuity.rev，v2 必填。旧协议可省略版本，建议始终传。修改时在 flow 加 revise，值为场景 id。关闭仅提交 {"flow":{"action":"close","taskId":"上次编号"}}。保持 goal、协议版本和稳定 id 不变。编号以小写字母开头，后接小写字母、数字或下划线，最多 31 位。
+- dependsOn 是场景的前置场景 id 数组。修改前提会暂停下游决定。组合选项的 parts 为最多四段可见特征，每段最多 60，与 preview 和分隔符合计最多 140。组合在同一选项内确认。assumptions 仅接收最多 8 条带 origin（inferred 或 hypothesis）和 text（最多 140）的解释。它们只随当前请求展示。
+- 载荷最多 32000，目标、问题、标签、规则、自填各最多 500，按 JS 字符串长度计。每会话 4 个任务，每任务 8 个决定槽、16 条变动摘要。短标签去首尾空白后最多保存 80。saved=false 时仅使用本次回答做小样，不承诺记住。unsaved 和 invalidated 用 revise 重新确认。自填触发 reframe，保留 taskId 和 pending.order，按原话制作新选项，再由用户选；不要同轮重问。
+- 缺少已选映射、方案增删或语义变更会返回 defer / needMapping，无全局 remaining。先恢复完整原矩阵。仅一项发生变化可在用户同意修改后用 revise 确认。多项无法映射时另起任务逐项核对。staleRevision 时丢弃旧快照。不得绕过阻塞直接执行。
+- snapshot 中 requirements 只取有效原生选择，含来源、问题范围、版本、依赖和可见验收内容。proposedGoal 与 proposedRule 是候选解释。open、relations、assumptions 单列。未决和冲突项不可直接交付。单轮快照 taskId 为 null。不接受模型提交 reply、evidence 或确认状态。所有结果 authorized=false。
+- 数量冲突目前仅识别同对象、同单位、同条件的明确标签，如“首页入口至少10个”和“首页入口至多5个”。简洁与功能完整可分别处理。候选不足不证明用户自相矛盾。不能判断时要人工核对。
+- checks 默认 unknown，附手工核对提示。DSH 没有在这里假设任何产物 API。自建 JS 集成可由可信宿主在 apply 配置中提供同步 resolveEvidence(taskId,rev,id)，返回同 taskId、rev、id、非空 artifact、complete:true 和已独立读取的精确规范值 observed。仅适用于能用字符串精确比较的验收项。缺失、过期、冲突或不完整时 unknown；不要把模型自述接入该回调。回调不能通过工具载荷提供。
 
-### 同一件事做几轮时（给开发者）
-
-- 第一次用 `flow: { action: "start" }`；只有用户真的点了一个选项，才会返回 `continuity.taskId`。不从自由回答、AI 猜测或「暂时拿不准」里自动保存决定。
-- 继续同一件事，用相同 `goal` 和稳定的 `case.id`，传 `flow: { action: "continue", taskId }`。只有用户要改一处时才加 `revise: "那一项的 case.id"`。确认新选项才会覆盖旧值。
-- 明确结束时，单独传 `{ flow: { action: "close", taskId } }`。这会清掉专门用于接力的临时选择，不会删聊天记录。没有持久归档或跨会话恢复。
-- 每个会话最多同时保存 4 件事，每件至多 8 条选项标签，每条不超过 80 个字符；不保存完整提问、小样、模型写的规则或原始聊天。
-- 如果这次的选择没有记住，眼前的草稿仍按你刚选的做；下一次可能需要你再说一遍。工具会返回 `continuity.saved: false` 和对应提示，不会把临时保存失败说成成功。
-
-## 🛠 开发与测试
-
-- `node build-demo.js` —— 用 `preview.html.in`、`site.json`、`core.js` 重新生成 `demo.html`。
-- `node --test test.js` —— 算法、工具与模拟页面测试（共 26 项，不需要 DSH）。
-- `node sdk-test.mjs` —— 指向 DSH 安装里的 `@deepseek-ai` 包目录（环境变量 `DSH_SDK`）：加载真实的 Cordis、`dsh-tools`、`dsh-user-questions`，检查 `defineTool` 归一化与模拟问答。
-- `node runtime-test.mjs` —— 同样设 `DSH_SDK`：以真实 Cordis / SystemPrompt / ToolRuntime / UserQuestionService 加载本插件，检查工具与提示可见、模拟回答、选择结果、卸载清理。
-- 可选 `python test-ui.py` —— 需要 Python Playwright 和 Chrome，检查 demo 的点击、导出和窄屏。
-
-**在 DSH Desktop（asar 打包版）上跑 SDK 测试**：普通 node 读不了 `app.asar`，要用 Electron 的 Node 模式：
-
-```powershell
-$env:DSH_SDK = "<DSH 安装目录>\resources\app.asar\dsh\node_modules\@deepseek-ai"
-$env:ELECTRON_RUN_AS_NODE = "1"
-& "<DSH 安装目录>\DeepSeek Harness.exe" runtime-test.mjs
-```
-
-**兼容性记录**：2026-12-15 在 DSH 0.3.0-rc.1 / Windows 11 / Node 24.11.1 上实机验证通过（工具注册、提示注入、选项选择、自由回答、暂缓、同消息不重复提问、模型自主调用）。DSH 0.3.0 起 `user/message` 事件的负载字段是 `e.data`（旧版 `e.payload`），`latestTurn()` 已兼容两者。
-
-## 许可
-
-[MIT](./LICENSE)
-
----
-
-### 你负责异想天开，AI 负责脚踏实地。
-
-**让用户负责许愿，让 AI 负责寻找通往愿望的路。**
-
-**DSH-Parallax · 视差**
-
-*Bridging the gap between what you say and what you mean.*
+开发验证见 [TESTING.md](TESTING.md)。MIT。

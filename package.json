@@ -1,7 +1,7 @@
 {
   "name": "dsh-parallax",
-  "version": "0.4.0-alpha.2",
-  "description": "许愿式编程（Wish-driven Coding）：让 AI 主动探索你的真实需求。DSH 需求澄清插件（视差）。",
+  "version": "0.5.0-beta.1",
+  "description": "视差 · 从已表达的愿望出发，用小样澄清需求并保持多轮选择一致。",
   "license": "MIT",
   "keywords": [
     "dsh",
@@ -30,5 +30,20 @@
   "scripts": {
     "test": "node --test test.js",
     "demo": "node build-demo.js"
-  }
+  },
+  "files": [
+    "index.js",
+    "continuity.js",
+    "core.js",
+    "decisions.js",
+    "intent.js",
+    "cordis.patch.yml",
+    "README.en.md",
+    "TESTING.md",
+    "CHANGELOG.md",
+    "demo.html",
+    "example.json",
+    "family.json",
+    "site.json"
+  ]
 }

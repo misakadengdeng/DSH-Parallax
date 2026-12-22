@@ -26,6 +26,7 @@ nav{justify-content:flex-start;margin:16px 0}.primary{background:#5146c6;color:w
 const task=/*TASK*/
 const app=document.querySelector('#app'),card=review(task).card
 const themes=['leaf','night','sun'], headlines=['晴天手记','我的实验室','生活碎片'], lines=['读书、散步，记下沿途所见。','用代码，把好奇变成作品。','收藏平凡日子里的小事。']
+const choice=i=>task.cases[0].options.find(o=>o.id===themes[i]).label
 let prefs={title:'',line:'',quiet:false,large:false},current=0
 function el(parent,tag,txt='',cls=''){const e=document.createElement(tag);e.textContent=txt;e.className=cls;parent.append(e);return e}
 function btn(parent,txt,fn,cls){const e=el(parent,'button',txt,cls);e.onclick=fn;return e}
@@ -43,7 +44,7 @@ function choose(){
  const grid=el(app,'section')
  themes.forEach((_,i)=>{
   const b=btn(grid,'',()=>edit(i),'card');draw(b,i,{})
-  const row=el(b,'span','','row');el(row,'b',card.choices[i]);el(row,'strong','试试这个 →')
+  const row=el(b,'span','','row');el(row,'b',choice(i));el(row,'strong','试试这个 →')
  })
  const n=el(app,'nav');btn(n,'都不太像，我想自己说',()=>{
   n.replaceChildren();el(n,'span','试试说“简单一点”“字大点”“暖一点”或“科技感”。离线版只认这些说法。')
@@ -64,12 +65,13 @@ function change(value,parent){
 }
 function edit(i){
  current=i
- const result=review({...task,reply:{id:card.id,choice:card.choices[i]}})
- app.replaceChildren();el(app,'h1','先试试「'+result.selected+'」')
+
+ app.replaceChildren();el(app,'h1','先试试「'+choice(i)+'」')
  const nav=el(app,'nav');btn(nav,'← 换个样式',choose);btn(nav,'从头开始',()=>{current=0;prefs={title:'',line:'',quiet:false,large:false};choose()})
  const grid=el(app,'div','','editor'),stage=el(grid,'div'),side=el(grid,'aside')
+ const noteResult=el(side,"output","仅预览，尚未确认")
  let page
- const save=document.createElement("a");save.download="my-homepage.html";save.className="primary";save.textContent="保存我的主页 ↓";function redraw(){stage.replaceChildren();page=draw(stage,i,prefs);updateLink()}
+ const save=document.createElement("a");save.download="my-homepage.html";save.className="primary";save.textContent="保存我的主页 ↓";function redraw(){noteResult.textContent="仅预览，尚未确认";stage.replaceChildren();page=draw(stage,i,prefs);updateLink()}
  redraw()
  for(const [key,label,example] of [['title','主页叫什么？',headlines[i]],['line','加一句自我介绍',lines[i]]]){
  const l=el(side,'label',label),t=el(l,'input');t.value=prefs[key];t.placeholder=example;t.maxLength=key==='title'?36:100;t.oninput=()=>{prefs[key]=t.value;redraw()}
@@ -78,8 +80,13 @@ function edit(i){
  for(const [key,on,off] of [['quiet','太花了，简单点','加回装饰'],['large','字大一点','恢复字号']]){
  const b=btn(n,prefs[key]?off:on,()=>{prefs[key]=!prefs[key];b.textContent=prefs[key]?off:on;redraw()})
  }
+ btn(n,'确认当前小样',()=>{
+ const result=review({...task,reply:{id:card.id,choice:choice(i)}})
+ noteResult.textContent='已确认样式：'+result.selected+(prefs.quiet?' · 少装饰':'')+(prefs.large?' · 大字':'')+'。不代表执行授权。'
+ })
  const note=el(side,'p','还可以说“简单一点”“字大点”“暖一点”或“科技感”。')
  const t=el(side,'input');t.placeholder='试着说一句';t.maxLength=100
+ btn(el(side,'nav'),'暂时拿不准',()=>{noteResult.textContent='暂缓决定，保留预览。'})
  btn(el(side,'nav'),'按这句话改',()=>change(t.value,side))
  function updateLink(){
  const source='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>个人主页</title><style>'+document.querySelector('#design').textContent+'body{margin:0}.page{box-sizing:border-box;min-height:100vh;border-radius:0;padding:5% 12%}.page .hero{margin:9% 0 4%}.art{max-width:480px;margin-top:6%}</style>'+page.outerHTML+'</html>'

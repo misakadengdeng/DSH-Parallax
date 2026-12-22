@@ -26,7 +26,7 @@ const payload=readFileSync(new URL('family.json',import.meta.url),'utf8')
 let asked=0,seq=1,custom
 ctx.on('user-questions/request',({questions:[q]})=>{
   asked++
-  assert.ok(q.options[0].description.includes('周日'))
+  if(q.id==='dinner')assert.ok(q.options[0].description.includes('周日'))
   return {answers:[custom===undefined
     ? {id:q.id,selected:[q.options[0].label]}
     : {id:q.id,selected:[],custom}]}
@@ -85,6 +85,26 @@ assert.equal(unsaved.selected,tooLong.cases[0].options[0].label)
 assert.deepEqual(unsaved.continuity,{saved:false})
 assert.match(unsaved.next,/没有记住这次的选择/)
 assert.equal(asked,4)
+const album=JSON.parse(readFileSync(new URL('example.json',import.meta.url),'utf8'))
+const round=async flow=>{
+  seq++
+  const r=decode(await dispatch('album-'+seq,agent,JSON.stringify({...album,flow})))
+  assert.equal(r.authorized,false)
+  return r
+}
+const first=await round({action:'start'})
+const resume=r=>({action:'continue',taskId:r.continuity.taskId,baseRev:r.continuity.rev})
+const second=await round(resume(first))
+assert.deepEqual(second.remaining,[album.plans[2]])
+assert.ok(second.checks.every(c=>c.check==='unknown'))
+custom='第一种配色，第二种布局'
+const pending=await round({...resume(second),revise:'group'})
+assert.equal(pending.status,'reframe')
+assert.equal(pending.continuity.choices.length,1)
+custom=undefined
+album.cases[0].options[0].parts=['米白','双栏']
+const combined=await round(resume(pending))
+assert.deepEqual(combined.snapshot.requirements.find(r=>r.id==='group').parts,['米白','双栏'])
 leave()
 await fork.dispose()
 await wait()

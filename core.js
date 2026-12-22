@@ -18,7 +18,7 @@ export function review(input) {
       && valid(question) && [0,1,2].includes(risk), '样例编号、问题或影响等级错误')
     ids.add(id)
     requireValue(allowed(options,1,5) && options.every(o => valid(o.label) && valid(o.rule))
-      && options.every(o=>!['都不合适，我自己说','暂时拿不准'].includes(o.label.trim()))
+      && options.every(o=>!['撤销这一项，先留空','都不合适，我自己说','暂时拿不准'].includes(o.label.trim()))
       && new Set(options.map(o=>o.label.trim())).size === options.length, '选项重复、使用保留选项或缺少规则')
     requireValue(allowed(outcomes,plans.length,plans.length) &&
       outcomes.every(i=>Number.isInteger(i) && i>=0 && i<options.length)
